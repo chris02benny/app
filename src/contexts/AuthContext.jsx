@@ -187,29 +187,28 @@ export const AuthProvider = ({ children }) => {
 
   const signUp = async (email, password, role) => {
     try {
-      // Hash password client-side (for storing a hash in user_profiles only)
-      // Note: Supabase will still handle the real password securely.
-      const passwordHash = await derivePasswordHash(password)
+      // Call backend API for registration
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:4000/api'}/auth/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password, role })
+      })
 
-      const { data, error } = await supabase.auth.signUp({
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Registration failed')
+      }
+
+      // If registration successful, sign in with Supabase
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
-        options: {
-          data: {
-            role: role, // Store role in user metadata
-            ...(passwordHash ? { password_hash: passwordHash } : {})
-          }
-        }
       })
 
       if (error) throw error
-
-      // The user profile will be created by the database trigger
-      // The trigger will automatically store the role and optional password hash
-      if (data.user && !data.user.email_confirmed_at) {
-        console.log('User registered, email verification required')
-        console.log('User profile created with role:', role)
-      }
 
       return { data, error }
     } catch (error) {
@@ -220,6 +219,22 @@ export const AuthProvider = ({ children }) => {
 
   const signIn = async (email, password) => {
     try {
+      // Call backend API for login to check user profile
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:4000/api'}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password })
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Login failed')
+      }
+
+      // If backend login successful, sign in with Supabase
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
